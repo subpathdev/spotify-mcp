@@ -1,0 +1,200 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List the Spotify Connect devices (phone, computer, speakers) that Spotify currently sees, and which one is active.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "devices"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Skip to the next track.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device name (e.g. 'Pixel 8'), type (e.g. 'smartphone') or ID from the devices tool. Empty: the active device.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "next"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Show what is playing on Spotify right now, on which device, and whether it is paused.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "now_playing"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Pause Spotify playback.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device name (e.g. 'Pixel 8'), type (e.g. 'smartphone') or ID from the devices tool. Empty: the active device.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "pause"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Play a Spotify URI, or the first search result for a query, on a device (default: the active one). Without uri and query it resumes playback.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device name, type or ID. Empty: the active device.",
+          "type": "string"
+        },
+        "query": {
+          "description": "Search text; the first result of the given type is played, e.g. 'Bohemian Rhapsody Queen'.",
+          "type": "string"
+        },
+        "type": {
+          "description": "What the query searches for: track (default), album, artist, playlist, show or episode.",
+          "type": "string"
+        },
+        "uri": {
+          "description": "Spotify URI to play, e.g. spotify:track:..., spotify:album:..., spotify:playlist:... Takes precedence over query.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "play"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Go back to the previous track.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device name (e.g. 'Pixel 8'), type (e.g. 'smartphone') or ID from the devices tool. Empty: the active device.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "previous"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Resume Spotify playback where it was paused.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device name (e.g. 'Pixel 8'), type (e.g. 'smartphone') or ID from the devices tool. Empty: the active device.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "resume"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Search Spotify. Returns up to 10 results with their URIs, which the play tool accepts.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "Number of results, 1-10 (Spotify development mode allows at most 10). Default 5.",
+          "type": "integer"
+        },
+        "query": {
+          "description": "Search text, e.g. an artist, song or album name.",
+          "type": "string"
+        },
+        "type": {
+          "description": "track (default), album, artist, playlist, show or episode.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Move playback to another device, e.g. from the computer to the phone.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Target device name (e.g. 'Pixel 8'), type or ID from the devices tool.",
+          "type": "string"
+        },
+        "play": {
+          "description": "Start playing on the new device. Default true.",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "type": "object"
+    },
+    "name": "transfer"
+  }
+]

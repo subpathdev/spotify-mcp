@@ -1,9 +1,13 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
-	"slices"
+	"flag"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -103,18 +107,34 @@ func call(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any)
 	return b.String(), res.IsError
 }
 
-func TestToolList(t *testing.T) {
+// update rewrites the tools/list snapshot instead of comparing against it.
+var update = flag.Bool("update", false, "rewrite api/mcp-tools.json from the registered tools")
+
+// TestToolsMatchSnapshot keeps api/mcp-tools.json equal to what tools/list
+// returns. The file is the API definition the lab catalog shows, so a change
+// to a tool's name, description or schema shows up as a diff in review.
+func TestToolsMatchSnapshot(t *testing.T) {
 	res, err := session(t, &fakePlayer{}).ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var names []string
-	for _, tl := range res.Tools {
-		names = append(names, tl.Name)
+	got, err := json.MarshalIndent(res.Tools, "", "  ")
+	if err != nil {
+		t.Fatal(err)
 	}
-	slices.Sort(names)
-	if got := strings.Join(names, ","); got != "devices,next,now_playing,pause,play,previous,resume,search,transfer" {
-		t.Fatalf("tools %s", got)
+	got = append(got, '\n')
+	path := filepath.Join("..", "..", "api", "mcp-tools.json")
+	if *update {
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("tools/list differs from %s. If the change is intended, run\n\tgo test ./internal/mcpserver -run TestToolsMatchSnapshot -update\nand review the diff.\ngot:\n%s", path, got)
 	}
 }
 

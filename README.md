@@ -8,6 +8,8 @@ Part of Gandzs, a personal MCP gateway. One repository per connector.
 
 ## Tools
 
+The full definitions, with input schemas, are in [`api/mcp-tools.json`](api/mcp-tools.json).
+
 | Tool | What it does |
 | :--- | :--- |
 | `play` | Play a Spotify URI, or the first search result for a query. Without either, resume. Optional `device`. |
@@ -121,6 +123,7 @@ flowchart LR
 - `internal/playback` and `internal/account` are the domain: each has a `Service` with the use cases, the rules, and the ports (interfaces) it needs. Values and entities (`URI`, `DeviceID`, `ProfileID`, `InviteCode`, `Token`, …) are exported interfaces with unexported implementations, created only through constructors that validate (`ParseX`, `NewX`, `RestoreX` for stored data). The time comes from an injected `Clock`.
 - `internal/spotify` (Web API + OAuth) and `internal/filestore` (JSON files) implement the ports. Wire and file formats stay unexported in them.
 - `internal/mcpserver` and `internal/web` are the transports. Each depends on a small interface it defines itself.
+- `api/mcp-tools.json` is the `tools/list` result: every tool's name, description, annotations and input schema. It is the API definition the lab catalog shows. `TestToolsMatchSnapshot` fails when the tools change without it; after an intended change, run `go test ./internal/mcpserver -run TestToolsMatchSnapshot -update` and review the diff.
 
 ```bash
 go test -race ./...
