@@ -1,0 +1,32 @@
+# Backstage catalog entry for this repository. Owner, system and the
+# components named here are defined in the lab catalog.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: spotify-mcp
+  description: MCP server to control Spotify playback on Connect devices.
+  annotations:
+    github.com/project-slug: subpathdev/spotify-mcp
+  tags: [go, mcp]
+spec:
+  type: service
+  lifecycle: production
+  owner: group:lab
+  system: jayantic
+  providesApis: [spotify-mcp]
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: spotify-mcp
+  description: MCP tools to control Spotify playback (devices, now_playing, search, play, pause, resume, next, previous, transfer).
+  annotations:
+    github.com/project-slug: subpathdev/spotify-mcp
+spec:
+  type: mcp
+  lifecycle: production
+  owner: group:lab
+  system: jayantic
+  # tools/list snapshot, kept current by TestToolsMatchSnapshot.
+  definition:
+    $text: ./api/mcp-tools.json
