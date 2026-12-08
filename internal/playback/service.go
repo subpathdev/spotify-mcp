@@ -32,14 +32,26 @@ type Service interface {
 	Previous(ctx context.Context, selector string) (Device, error)
 	// Transfer moves playback to the selected device, which is required.
 	Transfer(ctx context.Context, selector string, play bool) (Device, error)
+	// Queue returns what plays now and next.
+	Queue(ctx context.Context) (Queue, error)
+	// AddToQueue adds a track or episode to the queue of the selected device.
+	AddToQueue(ctx context.Context, selector string, uri URI) (Device, error)
+}
+
+// ServicePorts are the ports NewService needs; one adapter may implement
+// both.
+type ServicePorts interface {
+	Spotify
+	SpotifyQueue
 }
 
 type service struct {
 	spotify Spotify
+	queue   SpotifyQueue
 }
 
 // NewService returns a Service using sp.
-func NewService(sp Spotify) Service { return &service{spotify: sp} }
+func NewService(sp ServicePorts) Service { return &service{spotify: sp, queue: sp} }
 
 // NoActiveDeviceError is returned when Spotify sees no active device. It lists
 // the devices that could be passed instead. It matches ErrNoActiveDevice.
@@ -150,6 +162,17 @@ func (s *service) Transfer(ctx context.Context, selector string, play bool) (Dev
 		return nil, errors.New("a device is required; call the devices tool to see the names")
 	}
 	return s.control(ctx, selector, func(id DeviceID) error { return s.spotify.Transfer(ctx, id, play) })
+}
+
+func (s *service) Queue(ctx context.Context) (Queue, error) {
+	return s.queue.Queue(ctx)
+}
+
+func (s *service) AddToQueue(ctx context.Context, selector string, uri URI) (Device, error) {
+	if !uri.Kind().IsPlayable() {
+		return nil, fmt.Errorf("%q is not a track or episode; only those can be queued", uri.String())
+	}
+	return s.control(ctx, selector, func(id DeviceID) error { return s.queue.AddToQueue(ctx, id, uri) })
 }
 
 // control resolves the selector, runs cmd on the device and explains a

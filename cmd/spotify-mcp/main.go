@@ -101,7 +101,9 @@ func serve(log *slog.Logger) error {
 	api := spotify.NewAPI(spotify.DefaultAPIURL, nil)
 	clock := account.SystemClock()
 	tokens := account.NewTokenSource(store, oauth, cfg.ProfileID(), clock)
-	player := playback.NewService(spotify.NewPlayer(api, tokens))
+	client := spotify.NewPlayer(api, tokens)
+	player := playback.NewService(client)
+	library := playback.NewLibrary(client)
 	accounts := account.NewService(store, store, oauth, api, clock)
 
 	// Only for the log: a broken token file shouldn't stop the server, the
@@ -118,7 +120,7 @@ func serve(log *slog.Logger) error {
 	servers := []*http.Server{
 		{
 			Addr:              cfg.MCPAddr(),
-			Handler:           mcpserver.Handler(mcpserver.NewServer(player, version), log),
+			Handler:           mcpserver.Handler(mcpserver.NewServer(player, library, version), log),
 			ReadHeaderTimeout: 10 * time.Second,
 		},
 		{

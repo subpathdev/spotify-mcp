@@ -21,6 +21,7 @@ import (
 type fakePlayer struct {
 	calls []string
 	err   error
+	queue playback.Queue
 }
 
 func must[T any](v T, err error) T {
@@ -76,12 +77,25 @@ func (f *fakePlayer) Transfer(_ context.Context, sel string, play bool) (playbac
 	f.record("transfer " + sel)
 	return pixel, f.err
 }
+func (f *fakePlayer) Queue(context.Context) (playback.Queue, error) {
+	f.record("queue")
+	return f.queue, f.err
+}
+func (f *fakePlayer) AddToQueue(_ context.Context, sel string, u playback.URI) (playback.Device, error) {
+	f.record("addqueue " + sel + " " + u.String())
+	return pixel, f.err
+}
 
 func session(t *testing.T, p Player) *mcp.ClientSession {
 	t.Helper()
+	return librarySession(t, p, &fakeLibrary{})
+}
+
+func librarySession(t *testing.T, p Player, l Library) *mcp.ClientSession {
+	t.Helper()
 	ctx := context.Background()
 	ct, st := mcp.NewInMemoryTransports()
-	if _, err := NewServer(p, "test").Connect(ctx, st, nil); err != nil {
+	if _, err := NewServer(p, l, "test").Connect(ctx, st, nil); err != nil {
 		t.Fatal(err)
 	}
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c"}, nil).Connect(ctx, ct, nil)

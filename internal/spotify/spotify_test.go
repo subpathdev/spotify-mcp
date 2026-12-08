@@ -47,7 +47,7 @@ type fakeAPI struct {
 	routes map[string]http.HandlerFunc
 }
 
-func newPlayer(t *testing.T, routes map[string]http.HandlerFunc) (playback.Spotify, *fakeAPI, *fakeTokens) {
+func newPlayer(t *testing.T, routes map[string]http.HandlerFunc) (Client, *fakeAPI, *fakeTokens) {
 	t.Helper()
 	f := &fakeAPI{routes: routes}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -250,6 +250,11 @@ func TestOAuthErrors(t *testing.T) {
 
 func TestScopesCannotBeWidened(t *testing.T) {
 	s := Scopes()
+	for _, want := range []string{"playlist-modify-private", "playlist-read-private", "user-read-recently-played"} {
+		if !slices.Contains(s, want) {
+			t.Errorf("scope %s missing", want)
+		}
+	}
 	s[0] = "user-library-read"
 	if slices.Contains(Scopes(), "user-library-read") {
 		t.Fatal("Scopes shared its slice")

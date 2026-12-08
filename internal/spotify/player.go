@@ -23,9 +23,18 @@ type player struct {
 	tokens TokenSource
 }
 
-// NewPlayer returns playback.Spotify for one connected account, which
+// Client is every playback port, for one connected account.
+type Client interface {
+	playback.Spotify
+	playback.SpotifyQueue
+	playback.SpotifyPlaylists
+	playback.SpotifyHistory
+	playback.SpotifyCatalog
+}
+
+// NewPlayer returns the playback ports for one connected account, which
 // authenticates with tokens.
-func NewPlayer(api API, tokens TokenSource) playback.Spotify {
+func NewPlayer(api API, tokens TokenSource) Client {
 	return &player{api: api, tokens: tokens}
 }
 
@@ -65,13 +74,20 @@ type wireName struct {
 	Name string `json:"name"`
 }
 
+// wireAlbumRef is the album inside a track object.
+type wireAlbumRef struct {
+	Name                 string `json:"name"`
+	ReleaseDate          string `json:"release_date"`
+	ReleaseDatePrecision string `json:"release_date_precision"`
+}
+
 type wireItem struct {
-	Type    string     `json:"type"`
-	Name    string     `json:"name"`
-	URI     string     `json:"uri"`
-	Artists []wireName `json:"artists"`
-	Album   *wireName  `json:"album"`
-	Show    *wireName  `json:"show"`
+	Type    string        `json:"type"`
+	Name    string        `json:"name"`
+	URI     string        `json:"uri"`
+	Artists []wireName    `json:"artists"`
+	Album   *wireAlbumRef `json:"album"`
+	Show    *wireName     `json:"show"`
 	Owner   *struct {
 		DisplayName string `json:"display_name"`
 	} `json:"owner"`
