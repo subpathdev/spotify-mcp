@@ -133,6 +133,8 @@ func apiError(resp *http.Response, data []byte) error {
 		return playback.ErrNoActiveDevice
 	case e.Error.Reason == "PREMIUM_REQUIRED":
 		return playback.ErrPremiumRequired
+	case missingScope(resp.StatusCode, e.Error.Message):
+		return playback.ErrMissingScope
 	case resp.StatusCode == http.StatusUnauthorized:
 		return errUnauthorized
 	case resp.StatusCode == http.StatusTooManyRequests:
@@ -150,4 +152,14 @@ func apiError(resp *http.Response, data []byte) error {
 		}
 	}
 	return &Error{Status: resp.StatusCode, Message: msg, Reason: e.Error.Reason}
+}
+
+// missingScope reports whether Spotify refused a call because the token
+// lacks a scope: 403 "Insufficient client scope", or 401 "Permissions
+// missing" on some endpoints. A fresh token wouldn't help, so a 401 of this
+// kind must not count as an expired token.
+func missingScope(status int, message string) bool {
+	m := strings.ToLower(message)
+	return (status == http.StatusForbidden && strings.Contains(m, "scope")) ||
+		(status == http.StatusUnauthorized && strings.Contains(m, "permissions missing"))
 }

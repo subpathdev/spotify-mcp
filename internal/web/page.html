@@ -29,7 +29,7 @@ form { margin:0; }
   {{if .Connected}}
   <div class="status">Connected as <strong>{{.Name}}</strong>{{if .Since}} since {{.Since}}{{end}}.</div>
   {{else}}
-  <p>Press the button and log in with your Spotify account. Afterwards Claude can play, pause and skip music for you. It can't see your playlists or e-mail address.</p>
+  <p>Press the button and log in with your Spotify account. Afterwards Claude can play, pause and skip music for you, add to your queue, see what you played recently, and read, create and change your playlists. It can't see your saved library or e-mail address.</p>
   {{end}}
   <form method="post" action="/connect">
     <input type="hidden" name="invite" value="{{.Invite}}">

@@ -10,14 +10,20 @@ import (
 	"github.com/subpathdev/spotify-mcp/internal/account"
 )
 
-// Scopes are what the server asks for at login: read and control playback,
-// nothing else. No library, playlist or e-mail access. It returns a new
-// slice, so callers can't widen the list.
+// Scopes are what the server asks for at login: read and control playback
+// and the queue, read the listening history, and read and change the
+// account's playlists. No saved library, follows or e-mail address. It
+// returns a new slice, so callers can't widen the list.
 func Scopes() []string {
 	return []string{
 		"user-read-playback-state",
 		"user-modify-playback-state",
 		"user-read-currently-playing",
+		"user-read-recently-played",
+		"playlist-read-private",
+		"playlist-read-collaborative",
+		"playlist-modify-private",
+		"playlist-modify-public",
 	}
 }
 

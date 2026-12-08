@@ -54,9 +54,13 @@ func ParseKind(s string) (Kind, error) {
 
 func (k Kind) String() string { return k.s }
 
+// IsPlayable reports whether items of this kind play on their own and can
+// be put into a playlist or the queue: tracks and episodes.
+func (k Kind) IsPlayable() bool { return k == KindTrack() || k == KindEpisode() }
+
 // IsContext reports whether items of this kind play as a context (a list
 // Spotify continues through) rather than on their own.
-func (k Kind) IsContext() bool { return k != KindTrack() && k != KindEpisode() }
+func (k Kind) IsContext() bool { return !k.IsZero() && !k.IsPlayable() }
 
 // IsZero reports whether k is the zero value, which is not a valid kind.
 func (k Kind) IsZero() bool { return k.s == "" }
@@ -67,7 +71,8 @@ type URI struct {
 	id   string
 }
 
-// ParseURI parses a spotify:<kind>:<id> URI.
+// ParseURI parses a spotify:<kind>:<id> URI. The ID must be base62 (letters
+// and digits), as Spotify's IDs are, because adapters put it into URL paths.
 func ParseURI(s string) (URI, error) {
 	parts := strings.Split(strings.TrimSpace(s), ":")
 	if len(parts) != 3 || parts[0] != "spotify" || parts[2] == "" {
@@ -80,8 +85,36 @@ func ParseURI(s string) (URI, error) {
 	if err != nil {
 		return URI{}, fmt.Errorf("unsupported Spotify URI type %q", parts[1])
 	}
-	return URI{kind: k, id: parts[2]}, nil
+	return NewURI(k, parts[2])
 }
+
+// NewURI builds the URI of the item of kind k with Spotify ID id.
+func NewURI(k Kind, id string) (URI, error) {
+	if k.IsZero() {
+		return URI{}, errors.New("URI needs a type")
+	}
+	id = strings.TrimSpace(id)
+	if !validID(id) {
+		return URI{}, fmt.Errorf("%q is not a Spotify ID (letters and digits only)", id)
+	}
+	return URI{kind: k, id: id}, nil
+}
+
+// validID reports whether id is a non-empty base62 string of sane length.
+func validID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
+// ID is the item's Spotify ID, the last part of the URI.
+func (u URI) ID() string { return u.id }
 
 // Kind of the URI's item.
 func (u URI) Kind() Kind { return u.kind }
@@ -240,6 +273,10 @@ const defaultSearchResults = 5
 var (
 	ErrNoActiveDevice  = errors.New("no active Spotify device")
 	ErrPremiumRequired = errors.New("playback control needs Spotify Premium (both for the app owner and the connected account)")
+	// ErrMissingScope means the connected account granted the server fewer
+	// permissions than this call needs, e.g. it connected before the server
+	// asked for playlist access.
+	ErrMissingScope = errors.New("the connected Spotify account hasn't granted this permission yet. Connect it again with a new invite link (spotify-mcp invite), then retry")
 )
 
 // Spotify is the port to the Spotify Web API.

@@ -1,6 +1,109 @@
 [
   {
     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Add up to 100 tracks or episodes to one of the user's playlists, at the end or at a position. Adding a track twice adds it twice.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "playlist": {
+          "description": "Playlist URI (spotify:playlist:...) or ID.",
+          "type": "string"
+        },
+        "position": {
+          "description": "0-based position to insert at. Default: append at the end.",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "tracks": {
+          "description": "Track or episode URIs (spotify:track:...), or track IDs, 1-100. Added in this order.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "playlist",
+        "tracks"
+      ],
+      "type": "object"
+    },
+    "name": "add_to_playlist"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Add a track or episode to the end of the Spotify queue, on a device (default: the active one).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device name, type or ID. Empty: the active device.",
+          "type": "string"
+        },
+        "uri": {
+          "description": "Track or episode URI (spotify:track:...) or track ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "name": "add_to_queue"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Create a new, empty Spotify playlist for the user (private unless public is set). Returns its URI for add_to_playlist.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "collaborative": {
+          "description": "Let people it is shared with change it. Only for private playlists. Default false.",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "Optional description.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the new playlist.",
+          "type": "string"
+        },
+        "public": {
+          "description": "Show the playlist on the profile. Default false (private).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "create_playlist"
+  },
+  {
+    "annotations": {
       "idempotentHint": false,
       "openWorldHint": true,
       "readOnlyHint": true
@@ -11,6 +114,55 @@
       "type": "object"
     },
     "name": "devices"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Show details of a Spotify track (album, release date, length), album (release date, tracks) or artist (genres).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "description": "track, album or artist; needed only when uri is a bare ID. Default track.",
+          "type": "string"
+        },
+        "uri": {
+          "description": "URI of a track, album or artist (spotify:album:...), or an ID together with type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri"
+      ],
+      "type": "object"
+    },
+    "name": "get_info"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List the user's Spotify playlists (owned and followed) with their URIs and track counts. Default 20 per page.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "Number of entries, 1-50.",
+          "type": "integer"
+        },
+        "offset": {
+          "description": "Index of the first entry, for the next page. Default 0.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_playlists"
   },
   {
     "annotations": {
@@ -99,6 +251,36 @@
   },
   {
     "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List the tracks of one of the user's playlists, with positions and URIs. Spotify shows the contents only of playlists the user owns or collaborates on. Default 50 per page.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "Number of entries, 1-50.",
+          "type": "integer"
+        },
+        "offset": {
+          "description": "Index of the first entry, for the next page. Default 0.",
+          "type": "integer"
+        },
+        "playlist": {
+          "description": "Playlist URI (spotify:playlist:...) or ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlist"
+      ],
+      "type": "object"
+    },
+    "name": "playlist_tracks"
+  },
+  {
+    "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
       "openWorldHint": true,
@@ -116,6 +298,76 @@
       "type": "object"
     },
     "name": "previous"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Show what is playing now and what plays next on Spotify.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "queue"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List the tracks the user played recently on Spotify, the latest first, with the time played.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "Number of tracks, 1-50. Default 20.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "recently_played"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Remove tracks or episodes from one of the user's playlists. Every occurrence of each given track is removed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "playlist": {
+          "description": "Playlist URI (spotify:playlist:...) or ID.",
+          "type": "string"
+        },
+        "snapshot_id": {
+          "description": "Optional snapshot ID from an earlier change, to remove only from that version of the playlist.",
+          "type": "string"
+        },
+        "tracks": {
+          "description": "Track or episode URIs (spotify:track:...), or track IDs, 1-100. Every occurrence is removed.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "playlist",
+        "tracks"
+      ],
+      "type": "object"
+    },
+    "name": "remove_from_playlist"
   },
   {
     "annotations": {

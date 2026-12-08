@@ -41,6 +41,10 @@ func (f *fakeSpotify) Transfer(_ context.Context, id DeviceID, _ bool) error {
 	return f.cmd("transfer", id)
 }
 func (f *fakeSpotify) State(context.Context) (State, error) { return nil, nil }
+func (f *fakeSpotify) Queue(context.Context) (Queue, error) { return NewQueue(nil, nil), nil }
+func (f *fakeSpotify) AddToQueue(_ context.Context, id DeviceID, u URI) error {
+	return f.cmd("queue "+u.String(), id)
+}
 
 func (f *fakeSpotify) lastCall() string { return f.calls[len(f.calls)-1] }
 
@@ -123,7 +127,8 @@ func TestParseURI(t *testing.T) {
 	if err != nil || u.Kind() != KindAlbum() || u.String() != "spotify:album:abc" || !u.Kind().IsContext() {
 		t.Fatalf("%v %v", u, err)
 	}
-	for _, s := range []string{"", "spotify:track:", "spotify::1", "spotify:local:1", "https://open.spotify.com/track/1", "spotify:track:1:2"} {
+	for _, s := range []string{"", "spotify:track:", "spotify::1", "spotify:local:1", "https://open.spotify.com/track/1", "spotify:track:1:2",
+		"spotify:track:../me", "spotify:track:a b", "spotify:track:a/b", "spotify:track:a%2F", "spotify:track:" + strings.Repeat("a", 65)} {
 		if _, err := ParseURI(s); err == nil {
 			t.Errorf("%q accepted", s)
 		}
@@ -181,5 +186,30 @@ func TestDeviceWithoutID(t *testing.T) {
 	f := &fakeSpotify{devices: []Device{NewDevice(DeviceID{}, "Web Player", "Computer", false, false)}}
 	if _, err := NewService(f).Pause(context.Background(), "web player"); err == nil || !strings.Contains(err.Error(), "no ID") {
 		t.Fatalf("device without ID: %v", err)
+	}
+}
+
+func TestAddToQueue(t *testing.T) {
+	f := &fakeSpotify{devices: devices()}
+	s := NewService(f)
+	d, err := s.AddToQueue(context.Background(), "pixel", must(ParseURI("spotify:track:1")))
+	if err != nil || d.ID().String() != "ph1" || f.lastCall() != "queue spotify:track:1 ph1" {
+		t.Fatalf("%v %v %v", d, err, f.calls)
+	}
+	n := len(f.calls)
+	for _, u := range []string{"spotify:album:1", "spotify:playlist:1", "spotify:artist:1"} {
+		if _, err := s.AddToQueue(context.Background(), "", must(ParseURI(u))); err == nil {
+			t.Errorf("%s queued", u)
+		}
+	}
+	if _, err := s.AddToQueue(context.Background(), "", URI{}); err == nil {
+		t.Error("zero URI queued")
+	}
+	if len(f.calls) != n {
+		t.Errorf("Spotify called for invalid input: %v", f.calls[n:])
+	}
+	f.noActive = true
+	if _, err := s.AddToQueue(context.Background(), "", must(ParseURI("spotify:episode:2"))); !errors.Is(err, ErrNoActiveDevice) {
+		t.Errorf("no active device: %v", err)
 	}
 }

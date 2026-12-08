@@ -1,5 +1,6 @@
-// Package mcpserver exposes playback control as MCP tools over Streamable
-// HTTP. It only turns tool calls into calls on a Player and results into text.
+// Package mcpserver exposes playback control and playlists as MCP tools over
+// Streamable HTTP. It only turns tool calls into calls on a Player or a
+// Library and results into text.
 package mcpserver
 
 import (
@@ -28,18 +29,36 @@ type Player interface {
 	Next(ctx context.Context, selector string) (playback.Device, error)
 	Previous(ctx context.Context, selector string) (playback.Device, error)
 	Transfer(ctx context.Context, selector string, play bool) (playback.Device, error)
+	Queue(ctx context.Context) (playback.Queue, error)
+	AddToQueue(ctx context.Context, selector string, uri playback.URI) (playback.Device, error)
 }
 
-const instructions = "Controls Spotify playback on the user's devices (Spotify Connect). " +
-	"Use devices to find a device name, search for URIs, and play/pause/resume/next/previous/transfer to control playback."
+// Library is what the playlist, history and info tools need;
+// playback.Library implements it.
+type Library interface {
+	Playlists(ctx context.Context, limit, offset int) (playback.Page[playback.Playlist], error)
+	CreatePlaylist(ctx context.Context, spec playback.PlaylistSpec) (playback.Playlist, error)
+	PlaylistItems(ctx context.Context, playlist playback.URI, limit, offset int) (playback.Page[playback.PlaylistEntry], error)
+	AddToPlaylist(ctx context.Context, playlist playback.URI, items []playback.URI, position int) (playback.Snapshot, error)
+	RemoveFromPlaylist(ctx context.Context, playlist playback.URI, items []playback.URI, snapshot playback.Snapshot) (playback.Snapshot, error)
+	RecentlyPlayed(ctx context.Context, limit int) ([]playback.Played, error)
+	Details(ctx context.Context, uri playback.URI) (playback.Details, error)
+}
 
-// NewServer returns an MCP server with the playback tools.
-func NewServer(p Player, version string) *mcp.Server {
+const instructions = "Controls Spotify playback on the user's devices (Spotify Connect) and manages the user's playlists. " +
+	"Use devices to find a device name, search for URIs, and play/pause/resume/next/previous/transfer to control playback. " +
+	"queue and add_to_queue show and extend what plays next; recently_played lists the listening history; get_info gives details for a track, album or artist. " +
+	"To build a playlist: create_playlist, then search for tracks and add_to_playlist their URIs (up to 100 per call); " +
+	"list_playlists and playlist_tracks show what exists, remove_from_playlist takes tracks out again."
+
+// NewServer returns an MCP server with the playback and library tools.
+func NewServer(p Player, l Library, version string) *mcp.Server {
 	s := mcp.NewServer(
 		&mcp.Implementation{Name: "spotify-mcp", Title: "Spotify", Version: version},
 		&mcp.ServerOptions{Instructions: instructions},
 	)
 	register(s, p)
+	registerLibrary(s, p, l)
 	return s
 }
 

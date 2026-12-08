@@ -1,6 +1,6 @@
 # spotify-mcp
 
-An [MCP](https://modelcontextprotocol.io) server that lets Claude (or any MCP client) control Spotify playback: play, pause, resume, skip, list devices and move playback to another device. It speaks MCP over Streamable HTTP and is meant to run on a small home server or Kubernetes cluster behind a gateway that handles authentication.
+An [MCP](https://modelcontextprotocol.io) server that lets Claude (or any MCP client) control Spotify playback and manage playlists: play, pause, resume, skip, list devices, move playback to another device, show and extend the queue, list recently played tracks, look up tracks, albums and artists, and create and fill playlists. It speaks MCP over Streamable HTTP and is meant to run on a small home server or Kubernetes cluster behind a gateway that handles authentication.
 
 Connecting a Spotify account needs no terminal: the server has a small web page, and you send a one-time invite link to whoever should connect their account. They press **Connect Spotify**, log in at Spotify, and that's it.
 
@@ -19,6 +19,19 @@ The full definitions, with input schemas, are in [`api/mcp-tools.json`](api/mcp-
 | `transfer` | Move playback to another device (by name, e.g. `Pixel`, or by type, e.g. `smartphone`). |
 | `now_playing` | What's playing, where, and whether it's paused. |
 | `search` | Search tracks, albums, artists, playlists, shows or episodes (max 10 results). |
+| `queue` | What's playing now and what plays next. |
+| `add_to_queue` | Add a track or episode to the queue. Optional `device`. |
+| `recently_played` | The latest played tracks with the time played (max 50). |
+| `get_info` | Details of a track (album, release date, length), an album (release date, tracks) or an artist (genres). |
+| `list_playlists` | The account's playlists with URIs and track counts (paged, max 50). |
+| `playlist_tracks` | The tracks of a playlist the account owns or collaborates on (paged, max 50). |
+| `create_playlist` | Create an empty playlist; private unless `public` is set. |
+| `add_to_playlist` | Add up to 100 tracks or episodes, at the end or at a `position`. |
+| `remove_from_playlist` | Remove every occurrence of up to 100 tracks or episodes. |
+
+Tool annotations follow one rule: reads are read-only, additive writes (play, queue, create, add) are non-destructive, and only `remove_from_playlist` is destructive. `TestAnnotations` pins this.
+
+Playlist and track arguments take a Spotify URI (`spotify:track:…`) or a bare ID.
 
 `device` arguments take a device name, part of a name, a device type or a device ID.
 
@@ -30,7 +43,8 @@ Since February 2026, apps in Spotify's development mode:
 
 - need **Spotify Premium** on the app owner's account; playback control needs Premium on the connected account too,
 - allow **up to 5 users**, each added by hand under *User Management* in the developer dashboard,
-- return **at most 10 search results** per request and have no batch lookups.
+- return **at most 10 search results** per request and have no batch lookups,
+- create playlists with `POST /me/playlists` and reach a playlist's contents under `/playlists/{id}/items` (the old `/tracks` routes are gone), only for playlists the account owns or collaborates on.
 
 This server stays inside those limits. An account that isn't on the user list gets a clear message on the connect page.
 
@@ -97,7 +111,7 @@ All settings come from environment variables; see [`.env.example`](.env.example)
 ## Security
 
 - **The MCP endpoint has no authentication of its own.** Anyone who can reach port 8000 can control the connected account's playback. Run it behind a gateway that checks API keys or OAuth (e.g. [agentgateway](https://agentgateway.dev)), and restrict the port (the chart has an optional NetworkPolicy).
-- **Least privilege at Spotify:** the server asks only for `user-read-playback-state`, `user-modify-playback-state` and `user-read-currently-playing`. It can't read playlists, the library or the e-mail address.
+- **Least privilege at Spotify:** the server asks for `user-read-playback-state`, `user-modify-playback-state`, `user-read-currently-playing`, `user-read-recently-played`, `playlist-read-private`, `playlist-read-collaborative`, `playlist-modify-private` and `playlist-modify-public`. It can't read or change the saved library or follows, and can't see the e-mail address. An account connected before a scope was added gets a message to connect again with a new invite link (Spotify keeps the scopes of the original consent on refresh).
 - **Tokens:** the refresh token lives in `DATA_DIR/tokens/<profile>.json` with mode 0600. A refresh reads, refreshes and writes the token under one lock (a mutex plus `flock`, which also covers the `invite` command's process), so a rotated refresh token is on disk before it's used and a login during a refresh is never overwritten. Nothing is logged.
 - **Invites** are 256-bit random codes. Only their SHA-256 is stored; each works once and expires.
 - **Login:** OAuth authorization code flow with PKCE and a `state` tied to the browser by a cookie, so a leaked callback URL can't be replayed in another browser. Cross-site form posts are rejected, and pages send no `Referer`.
@@ -113,14 +127,14 @@ The code is layered so the rules can be tested without HTTP, files or Spotify:
 ```mermaid
 flowchart LR
   main["cmd/spotify-mcp (wiring)"] --> mcpserver & web & config
-  mcpserver -- "Player interface" --> playback
+  mcpserver -- "Player / Library interfaces" --> playback
   web -- "Connector interface" --> account
-  playback -- "Spotify port" --> spotify
+  playback -- "Spotify, queue, playlist, history, catalog ports" --> spotify
   account -- "Tokens / Invites ports" --> filestore
   account -- "OAuth / Identity ports" --> spotify
 ```
 
-- `internal/playback` and `internal/account` are the domain: each has a `Service` with the use cases, the rules, and the ports (interfaces) it needs. Values and entities (`URI`, `DeviceID`, `ProfileID`, `InviteCode`, `Token`, …) are exported interfaces with unexported implementations, created only through constructors that validate (`ParseX`, `NewX`, `RestoreX` for stored data). The time comes from an injected `Clock`.
+- `internal/playback` and `internal/account` are the domain: each has a `Service` with the use cases, the rules, and the ports (interfaces) it needs. `playback` has a second service, `Library`, for playlists, history and catalog details, with small ports of its own (`SpotifyQueue`, `SpotifyPlaylists`, `SpotifyHistory`, `SpotifyCatalog`). Values and entities (`URI`, `DeviceID`, `ProfileID`, `InviteCode`, `Token`, …) are exported interfaces with unexported implementations, created only through constructors that validate (`ParseX`, `NewX`, `RestoreX` for stored data). The time comes from an injected `Clock`.
 - `internal/spotify` (Web API + OAuth) and `internal/filestore` (JSON files) implement the ports. Wire and file formats stay unexported in them.
 - `internal/mcpserver` and `internal/web` are the transports. Each depends on a small interface it defines itself.
 - `api/mcp-tools.json` is the `tools/list` result: every tool's name, description, annotations and input schema. It is the API definition the lab catalog shows. `TestToolsMatchSnapshot` fails when the tools change without it; after an intended change, run `go test ./internal/mcpserver -run TestToolsMatchSnapshot -update` and review the diff.
