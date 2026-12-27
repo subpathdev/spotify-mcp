@@ -120,7 +120,13 @@ All settings come from environment variables; see [`.env.example`](.env.example)
 
 Found a security problem? Please open a private security advisory on GitHub rather than a public issue.
 
+## Metrics
+
+The server exposes no Prometheus metrics. `GET /healthz` on the web port answers `ok`.
+
 ## Development
+
+### Code layout
 
 The code is layered so the rules can be tested without HTTP, files or Spotify:
 
